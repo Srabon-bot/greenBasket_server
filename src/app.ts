@@ -9,6 +9,8 @@ import productRouter from './module/product/route.js';
 import storeRouter from './module/store/route.js';
 import categoryRouter from './module/category/route.js';
 import userRouter from './module/user/route.js';
+import couponRouter from './module/coupon/route.js';
+import cartRouter from './module/cart/route.js';
 
 // Module routers are mounted below as each slice lands (one line per module).
 
@@ -95,6 +97,8 @@ app.use('/api', productRouter);
 app.use('/api', storeRouter);
 app.use('/api', categoryRouter);
 app.use('/api', userRouter);
+app.use('/api', couponRouter);
+app.use('/api', cartRouter);
 
 app.use('/api', (_request: Request, response: Response) => {
   response.status(404).json({ error: 'API route not found.' });
