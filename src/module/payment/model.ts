@@ -128,7 +128,7 @@ export async function listTransactions(opts: {
 
 export async function getPaymentEnriched(tranId: string): Promise<Document | null> {
   const [doc] = await paymentCollection()
-    .aggregate([{ $match: { tranId } }, { $limit: 1 }, { $match: { tranId } }, ...ENRICH_STAGES])
+    .aggregate([{ $match: { tranId } }, { $limit: 1 }, ...ENRICH_STAGES])
     .toArray();
   return doc ?? null;
 }
