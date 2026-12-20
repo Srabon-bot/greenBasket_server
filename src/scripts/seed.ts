@@ -61,7 +61,7 @@ const STORES: {
 // [name, categorySlug, storeIndex, unit, priceTaka, discountTaka|null, stock, imageId, tags]
 const PRODUCTS: [string, string, number, string, number, number | null, number, string, string[]][] = [
   ['Premium Basmati Rice', 'pantry-staples', 0, '5 kg pack', 850, 765, 40, '1586201375761-83865001e31c', ['rice', 'staple']],
-  ['Farm Fresh Eggs', 'dairy-eggs', 0, '12 pcs', 180, null, 60, '1582722872445-44dc5b2e3c8f', ['eggs', 'protein']],
+  ['Farm Fresh Eggs', 'dairy-eggs', 0, '12 pcs', 180, null, 60, '1525351484163-7529414344d8', ['eggs', 'protein']],
   ['Full Cream Milk', 'dairy-eggs', 0, '1 litre', 95, null, 80, '1550583724-b2692b85b150', ['milk', 'dairy']],
   ['Country Bread Loaf', 'bakery', 0, 'pc', 70, null, 35, '1509440159596-0249088772ff', ['bread', 'bakery']],
   ['Fresh Tomatoes', 'fresh-vegetables', 0, '1 kg', 60, 45, 100, '1592924357228-91a4daadcfea', ['tomato', 'vegetable']],
@@ -69,7 +69,7 @@ const PRODUCTS: [string, string, number, string, number, number | null, number, 
   ['Ripe Bananas', 'fruits', 0, '1 dozen', 90, 75, 55, '1571771894821-ce9b6c11b08e', ['banana', 'fruit']],
   ['Alphonso Mangoes', 'fruits', 0, '1 kg', 420, null, 25, '1610832958506-aa56368176cf', ['mango', 'fruit']],
   ['Live Rohu Fish', 'meat-fish', 0, '1 kg', 380, 340, 18, '1607623814075-e51df1bdc82f', ['fish', 'rohu']],
-  ['Desi Brown Eggs', 'dairy-eggs', 1, '12 pcs', 210, null, 30, '1582722872445-44dc5b2e3c8f', ['eggs', 'desi']],
+  ['Desi Brown Eggs', 'dairy-eggs', 1, '12 pcs', 210, null, 30, '1518569656558-1f25e69d93d7', ['eggs', 'desi']],
   ['Greek Yogurt', 'dairy-eggs', 1, '500 g cup', 160, 130, 45, '1488477181946-6428a0291777', ['yogurt', 'dairy']],
   ['Whole Wheat Atta', 'pantry-staples', 1, '5 kg pack', 320, null, 50, '1586201375761-83865001e31c', ['atta', 'flour']],
   ['Red Lentils (Masoor Dal)', 'pantry-staples', 1, '1 kg', 165, null, 90, '1518843875459-f738682238a6', ['lentils', 'dal']],
