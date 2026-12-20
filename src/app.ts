@@ -5,6 +5,9 @@ import cors from 'cors';
 
 import { pingDatabase } from './config/db.js';
 import { databaseMiddleware } from './middleware/databaseMiddleware.js';
+import productRouter from './module/product/route.js';
+import storeRouter from './module/store/route.js';
+import categoryRouter from './module/category/route.js';
 
 // Module routers are mounted below as each slice lands (one line per module).
 
@@ -87,6 +90,9 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use('/api', databaseMiddleware);
 
 // --- module mounts (added slice by slice) ---
+app.use('/api', productRouter);
+app.use('/api', storeRouter);
+app.use('/api', categoryRouter);
 
 app.use('/api', (_request: Request, response: Response) => {
   response.status(404).json({ error: 'API route not found.' });
