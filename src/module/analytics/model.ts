@@ -175,7 +175,7 @@ export async function managerOverview(storeId: string) {
 function countBy(collection: string, groupField: string): Promise<Document[]> {
   return getDb()
     .collection(collection)
-    .aggregate([{ $group: { _id: groupField === '_id' ? null : `$${groupField}`, count: { $sum: 1 } } }])
+    .aggregate([{ $group: { _id: `$${groupField}`, count: { $sum: 1 } } }])
     .toArray();
 }
 

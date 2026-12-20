@@ -51,9 +51,6 @@ function parseCouponBody(
     return null;
   }
   const data = parsed.data;
-  if (!partial || data.type !== undefined || (!partial && data.type === undefined)) {
-    // create requires type; schema already enforces
-  }
   if (data.type === 'percent' && data.value === undefined && !partial) {
     badRequest(response, 'value', 'Percent coupons need a percentage value.');
     return null;
