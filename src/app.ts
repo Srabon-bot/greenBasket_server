@@ -12,10 +12,12 @@ import userRouter from './module/user/route.js';
 import couponRouter from './module/coupon/route.js';
 import cartRouter from './module/cart/route.js';
 import orderRouter from './module/order/route.js';
+import paymentRouter from './module/payment/route.js';
 
 // Module routers are mounted below as each slice lands (one line per module).
 
 const app: Express = express();
+app.set('trust proxy', 1); // Vercel/managed proxies: protocol + host are forwarded headers
 const port = process.env.PORT || 5050;
 
 /** CLIENT_URL plus optional extra origins; never a wildcard. */
@@ -101,6 +103,7 @@ app.use('/api', userRouter);
 app.use('/api', couponRouter);
 app.use('/api', cartRouter);
 app.use('/api', orderRouter);
+app.use('/api', paymentRouter);
 
 app.use('/api', (_request: Request, response: Response) => {
   response.status(404).json({ error: 'API route not found.' });
