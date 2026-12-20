@@ -3,10 +3,13 @@ import 'dotenv/config';
 import app, { port } from './app.js';
 import { connectToMongoDB, disconnectFromMongoDB } from './config/db.js';
 import { ensureIndexes } from './config/indexes.js';
+import { validateAuthConfig, warmJwksConfig } from './middleware/verifyToken.js';
 
 async function startServer() {
   if (process.env.VERCEL) return;
 
+  validateAuthConfig();
+  warmJwksConfig();
   await connectToMongoDB();
   await ensureIndexes().catch((error) => {
     console.error('Index setup failed (continuing):', error instanceof Error ? error.message : error);
