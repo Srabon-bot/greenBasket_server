@@ -11,7 +11,7 @@
   "crons": [
     {
       "path": "/api/cron/sweep-orders",
-      "schedule": "*/30 * * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }
