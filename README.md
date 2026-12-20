@@ -9,7 +9,7 @@ admins run the platform (managers, stores, transactions, coupons). A
 retrieval-grounded Google Gemini assistant recommends only real, in-stock
 products from the catalogue.
 
-- **Live API URL:** _set after deployment — `https://<your-vercel-domain>` (health: `/api/health`)_
+- **Live API URL:** https://greenbasket-server-rho.vercel.app (health: `/api/health`)
 - **Live site URL:** _set when the client is deployed_
 - **Client repo:** _link after client deployment_
 
