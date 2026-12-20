@@ -13,6 +13,7 @@ import couponRouter from './module/coupon/route.js';
 import cartRouter from './module/cart/route.js';
 import orderRouter from './module/order/route.js';
 import paymentRouter from './module/payment/route.js';
+import analyticsRouter from './module/analytics/route.js';
 
 // Module routers are mounted below as each slice lands (one line per module).
 
@@ -104,6 +105,7 @@ app.use('/api', couponRouter);
 app.use('/api', cartRouter);
 app.use('/api', orderRouter);
 app.use('/api', paymentRouter);
+app.use('/api', analyticsRouter);
 
 app.use('/api', (_request: Request, response: Response) => {
   response.status(404).json({ error: 'API route not found.' });
