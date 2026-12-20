@@ -155,7 +155,7 @@ export async function placeOrderController(request: Request, response: Response)
         status: 'pending',
         tranId: null,
         paidAt: null,
-        ...(idempotencyKey ? { idempotencyKey } : {}),
+        ...(idempotencyKey ? { idempotencyKey: `${idempotencyKey}:${group.storeId}` } : {}),
         createdAt: now,
         updatedAt: now,
       });

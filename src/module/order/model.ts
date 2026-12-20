@@ -20,8 +20,11 @@ export async function insertOrders(docs: Document[]) {
 export async function findByIdempotencyKey(userId: string, key: string): Promise<Document[]> {
   const oid = toObjectId(userId);
   if (!oid) return [];
+  // Stored keys are suffixed per store (`key:storeId`) so a split placement's
+  // orders stay unique under the (userId, idempotencyKey) index.
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return orderCollection()
-    .find({ userId: oid, idempotencyKey: key })
+    .find({ userId: oid, idempotencyKey: new RegExp(`^${escaped}:`) })
     .sort({ createdAt: 1 })
     .toArray();
 }
@@ -155,7 +158,9 @@ export async function findAbandonedGatewayOrders(cutoff: Date): Promise<Document
   return orderCollection()
     .find({
       paymentMethod: 'sslcommerz',
-      paymentStatus: { $in: ['unpaid', 'pending'] },
+      // 'failed' included: an order whose last gateway attempt failed is still
+      // abandoned-unpaid if nobody retries payment within the window.
+      paymentStatus: { $in: ['unpaid', 'pending', 'failed'] },
       status: 'pending',
       createdAt: { $lt: cutoff },
     })
