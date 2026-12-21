@@ -10,8 +10,8 @@ retrieval-grounded Google Gemini assistant recommends only real, in-stock
 products from the catalogue.
 
 - **Live API URL:** https://greenbasket-server-rho.vercel.app (health: `/api/health`)
-- **Live site URL:** _set when the client is deployed_
-- **Client repo:** _link after client deployment_
+- **Live site URL:** https://greenbasket-client-nine.vercel.app
+- **Client repo:** https://github.com/Srabon-bot/greenBasket_client (`CLIENT_URL` on this server is set to the live client origin, so JWT issuer/audience and CORS match)
 
 ## Key features
 
