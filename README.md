@@ -55,6 +55,33 @@ npm run user:set-role -- --email=admin@example.com --role=admin
 npm run user:set-role -- --email=manager@example.com --role=manager --store=greenbasket-fresh-point
 ```
 
+## Postman tests & troubleshooting
+
+A ready-to-import Postman pack lives in [`postman/`](postman/README.md):
+`greenbasket.postman_collection.json` (83 requests — public catalogue,
+customer, manager, admin, payments, plus a negative-test folder) with
+`greenbasket-local` and `greenbasket-production` environments. Tokens are
+placeholders — paste your own Better Auth JWTs locally, never commit them.
+Run folders 01 → 04 in order; capture scripts fill `productId`/`orderId`/
+`tranId` for you.
+
+Three behaviours that surprise first-time testers:
+
+- **Role comes from the database, not the token.** Promote/assign users with
+  `user:set-role`, then log in again. A suspended DB user gets `403` on the
+  next request even with a valid token; a manager with no store assigned
+  gets `409`.
+- **`CLIENT_URL` is the JWT issuer/audience and JWKS base.** In production it
+  must be the deployed client origin (no trailing slash). Until the client
+  is deployed it still holds the localhost placeholder, so production
+  authenticated calls will 401 — a known pending config, not a code bug.
+- **`503` means "not configured".** `/api/ai/chat` without `GEMINI_API_KEY`
+  and `/api/payments/initiate` without SSLCommerz credentials return 503 by
+  design. COD checkout is unaffected.
+
+The full adapted checklist audit and troubleshooting table are in
+[`postman/README.md`](postman/README.md).
+
 ## Environment
 
 | Variable | Required | Notes |
