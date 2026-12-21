@@ -48,11 +48,13 @@ npm run dev            # http://localhost:5050  (GET /api/health)
 For local work without Atlas, any MongoDB works, e.g.
 `MONGODB_URI=mongodb://127.0.0.1:27017`.
 
-Demo accounts flow: register users in the client, then promote/assign:
+Demo accounts flow: register users in the client, then promote/assign. The
+deployed demo accounts (passwords shared with the submission, not in git):
 
 ```bash
-npm run user:set-role -- --email=admin@example.com --role=admin
-npm run user:set-role -- --email=manager@example.com --role=manager --store=greenbasket-fresh-point
+npm run user:set-role -- --email=admin@greenbasket.app --role=admin
+npm run user:set-role -- --email=manager@greenbasket.app --role=manager --store=greenbasket-fresh-point
+npm run user:set-role -- --email=customer@greenbasket.app --role=customer
 ```
 
 ## Postman tests & troubleshooting
