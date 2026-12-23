@@ -6,13 +6,23 @@ export function aiModelName(): string {
   return process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 }
 
-export function isAiConfigured(): boolean {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  return Boolean(key) && !key!.includes('replace-with');
+function usableKey(value: string | undefined): string | null {
+  const key = value?.trim();
+  return key && !key.includes('replace-with') ? key : null;
 }
 
-function getClient(): GoogleGenAI {
-  const key = process.env.GEMINI_API_KEY!.trim();
+/** Primary key, then an optional second key for quota/outage fallback. */
+function apiKeys(): string[] {
+  return [usableKey(process.env.GEMINI_API_KEY), usableKey(process.env.GEMINI_FALLBACK_API_KEY)].filter(
+    (key): key is string => key != null,
+  );
+}
+
+export function isAiConfigured(): boolean {
+  return apiKeys().length > 0;
+}
+
+function getClient(key: string): GoogleGenAI {
   if (!cachedClient || cachedClient.key !== key) {
     cachedClient = { key, client: new GoogleGenAI({ apiKey: key }) };
   }
@@ -23,16 +33,26 @@ export async function generateAssistantAnswer(input: {
   systemInstruction: string;
   prompt: string;
 }): Promise<string> {
-  const ai = getClient();
-  const response = await ai.models.generateContent({
-    model: aiModelName(),
-    contents: input.prompt,
-    config: {
-      systemInstruction: input.systemInstruction,
-      temperature: 0.4,
-    },
-  });
-  const text = (response.text ?? '').trim();
-  if (!text) throw new Error('Gemini returned an empty answer');
-  return text;
+  const keys = apiKeys();
+  if (keys.length === 0) throw new Error('Gemini is not configured');
+
+  let lastError: unknown;
+  for (const key of keys) {
+    try {
+      const response = await getClient(key).models.generateContent({
+        model: aiModelName(),
+        contents: input.prompt,
+        config: {
+          systemInstruction: input.systemInstruction,
+          temperature: 0.4,
+        },
+      });
+      const text = (response.text ?? '').trim();
+      if (!text) throw new Error('Gemini returned an empty answer');
+      return text;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Gemini request failed');
 }
