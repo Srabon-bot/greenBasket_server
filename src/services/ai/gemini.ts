@@ -11,11 +11,13 @@ function usableKey(value: string | undefined): string | null {
   return key && !key.includes('replace-with') ? key : null;
 }
 
-/** Primary key, then an optional second key for quota/outage fallback. */
+/** Primary key, then optional fallback keys tried in order on quota/outage errors. */
 function apiKeys(): string[] {
-  return [usableKey(process.env.GEMINI_API_KEY), usableKey(process.env.GEMINI_FALLBACK_API_KEY)].filter(
-    (key): key is string => key != null,
-  );
+  return [
+    usableKey(process.env.GEMINI_API_KEY),
+    usableKey(process.env.GEMINI_FALLBACK_API_KEY),
+    usableKey(process.env.GEMINI_FALLBACK_API_KEY_2),
+  ].filter((key): key is string => key != null);
 }
 
 export function isAiConfigured(): boolean {
