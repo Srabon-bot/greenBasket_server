@@ -23,6 +23,7 @@ import { incrementSoldCount, releaseStock, reserveStock } from '../../services/s
 import { getCouponByCode } from '../coupon/model.js';
 import { insertRedemption } from '../coupon/model.js';
 import { createCodPaymentIfAbsent } from '../payment/model.js';
+import { onlineProvider } from '../../services/payment/provider.js';
 import {
   findAbandonedGatewayOrders,
   findByIdempotencyKey,
@@ -150,7 +151,8 @@ export async function placeOrderController(request: Request, response: Response)
         deliveryFeePoisha: group.deliveryFeePoisha,
         totalPoisha: group.totalPoisha,
         couponCode: couponCode ? String(couponDoc?.code ?? couponCode.toUpperCase()) : null,
-        paymentMethod,
+        // Record the gateway that will actually take the money, not the label the form sent.
+        paymentMethod: paymentMethod === 'cod' ? 'cod' : onlineProvider(),
         paymentStatus: 'unpaid',
         status: 'pending',
         tranId: null,

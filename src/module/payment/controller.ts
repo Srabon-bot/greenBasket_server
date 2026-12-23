@@ -13,6 +13,7 @@ import { makeTranId } from '../../lib/ids.js';
 import { poishaToTaka } from '../../lib/money.js';
 import { sslcommerz } from '../../services/payment/sslcommerz.js';
 import { stripe } from '../../services/payment/stripe.js';
+import { onlineProvider } from '../../services/payment/provider.js';
 import { getOrderById, updateOrder } from '../order/model.js';
 import { getUserById } from '../user/model.js';
 import {
@@ -25,18 +26,6 @@ import {
   serializePayment,
   updatePaymentByTranId,
 } from './model.js';
-
-type OnlineProvider = 'sslcommerz' | 'stripe';
-
-/** PAYMENT_PROVIDER wins when it is usable; otherwise whichever gateway has keys. */
-function onlineProvider(): OnlineProvider {
-  const preferred = (process.env.PAYMENT_PROVIDER || '').trim().toLowerCase();
-  if (preferred === 'stripe' && stripe.isConfigured()) return 'stripe';
-  if (preferred === 'sslcommerz' && sslcommerz.isConfigured()) return 'sslcommerz';
-  if (sslcommerz.isConfigured()) return 'sslcommerz';
-  if (stripe.isConfigured()) return 'stripe';
-  return preferred === 'stripe' ? 'stripe' : 'sslcommerz';
-}
 
 function clientOrigin(): string {
   return (process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/+$/, '');
