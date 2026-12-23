@@ -124,6 +124,21 @@ export async function chatController(request: Request, response: Response): Prom
       .map((id) => candidateById.get(id))
       .filter((p): p is NonNullable<typeof p> => p != null);
 
+    // Fallback grounding: models sometimes name real candidates in prose
+    // without emitting the json tail (or reuse names from earlier turns).
+    // Any candidate actually mentioned in the answer becomes a card —
+    // still only products that truly exist in the catalogue.
+    const mentioned = candidates
+      .filter((p) => {
+        const name = String(p.name ?? '').trim().toLowerCase();
+        return name.length >= 3 && answer.toLowerCase().includes(name);
+      })
+      .sort((a, b) => answer.toLowerCase().indexOf(String(a.name).toLowerCase()) - answer.toLowerCase().indexOf(String(b.name).toLowerCase()));
+    for (const product of mentioned) {
+      if (!cited.some((p) => String(p._id) === String(product._id))) cited.push(product);
+      if (cited.length >= 10) break;
+    }
+
     const now = new Date();
     await insertMessage({
       _id: newMessageId(),
