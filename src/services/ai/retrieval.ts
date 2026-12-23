@@ -24,6 +24,11 @@ export function tokenize(text: string): string[] {
 export async function retrieveCandidates(message: string): Promise<Document[]> {
   const terms = tokenize(message);
   const matches = await searchActiveByTerms(terms, 20);
-  if (matches.length > 0) return matches;
-  return searchActiveByTerms([], 20);
+  // Thin matches (e.g. a meal request naming only the protein) get topped
+  // up with the general in-stock sample so related staples (rice, oil,
+  // spices) are available for the model to suggest.
+  if (matches.length >= 8) return matches;
+  const sample = await searchActiveByTerms([], 20);
+  const seen = new Set(matches.map((p) => String(p._id)));
+  return [...matches, ...sample.filter((p) => !seen.has(String(p._id)))].slice(0, 20);
 }

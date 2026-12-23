@@ -46,7 +46,7 @@ export async function generateAssistantAnswer(input: {
         contents: input.prompt,
         config: {
           systemInstruction: input.systemInstruction,
-          temperature: 0.4,
+          temperature: 0.2,
         },
       });
       const text = (response.text ?? '').trim();
