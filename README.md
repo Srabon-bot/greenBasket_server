@@ -3,7 +3,9 @@
 **GreenBasket — Smart Grocery Marketplace & Delivery System** (Assignment 10, Category 07)
 
 The API behind GreenBasket: customers browse grocery stores, search a live
-catalogue, build a cart, and check out with Cash on Delivery or SSLCommerz;
+catalogue, build a cart, and check out with Cash on Delivery or secure
+online payment (Stripe Checkout; an SSLCommerz adapter is also included
+and selected via `PAYMENT_PROVIDER`);
 store managers run only their assigned store (products, stock, order pipeline);
 admins run the platform (managers, stores, transactions, coupons). A
 retrieval-grounded Google Gemini assistant recommends only real, in-stock
@@ -20,7 +22,7 @@ products from the catalogue.
 - Catalogue with text search, category/store/price/stock/rating filters, sorting, facets and pagination (MongoDB aggregation)
 - Server-side cart with per-store groups, delivery fees (free-over thresholds), coupon allocation, price-drift warnings and stock clamping
 - Split-per-store orders, atomic stock reservation, legal-transition order pipeline (409 on illegal moves), append-only order events
-- SSLCommerz initiation + server-side callback/IPN validation (amount + tran checks, idempotent writes); COD orders settle on delivery
+- Online payments: Stripe Checkout sessions + signature-verified webhook (amount-checked, idempotent; the browser redirect is never trusted), or SSLCommerz initiation + server-side callback/IPN validation — selected by `PAYMENT_PROVIDER`; COD orders settle on delivery
 - Aggregation-powered dashboards for all three roles (no JS-side reductions)
 - Gemini grocery assistant grounded by live catalogue retrieval (cited products are intersected with real candidates)
 - Bonus modules: wishlist, coupons, purchased-only reviews with rating aggregates
@@ -74,12 +76,13 @@ Three behaviours that surprise first-time testers:
   next request even with a valid token; a manager with no store assigned
   gets `409`.
 - **`CLIENT_URL` is the JWT issuer/audience and JWKS base.** In production it
-  must be the deployed client origin (no trailing slash). Until the client
-  is deployed it still holds the localhost placeholder, so production
-  authenticated calls will 401 — a known pending config, not a code bug.
-- **`503` means "not configured".** `/api/ai/chat` without `GEMINI_API_KEY`
-  and `/api/payments/initiate` without SSLCommerz credentials return 503 by
-  design. COD checkout is unaffected.
+  must be the deployed client origin (no trailing slash); it is set to the
+  live client URL, so production authenticated calls verify correctly.
+- **`503` means "not configured".** `/api/ai/chat` without any Gemini key,
+  and `/api/payments/initiate` without the selected gateway's credentials,
+  return 503 by design. COD checkout is unaffected. Gemini calls fall back
+  through `GEMINI_FALLBACK_API_KEY` and `GEMINI_FALLBACK_API_KEY_2` when a
+  key hits quota/errors.
 
 The full adapted checklist audit and troubleshooting table are in
 [`postman/README.md`](postman/README.md).
@@ -92,7 +95,11 @@ The full adapted checklist audit and troubleshooting table are in
 | `CORS_ORIGINS` | no | Extra comma-separated browser origins |
 | `MONGODB_URI` | yes | Or `DB_USER`/`DB_PASSWORD`/`DB_HOST` fallback |
 | `DB_NAME` | no | Default `greenbasketDB` |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | for AI | Without a key `/api/ai/chat` returns 503 honestly |
+| `GEMINI_API_KEY`, `GEMINI_FALLBACK_API_KEY`, `GEMINI_FALLBACK_API_KEY_2` | for AI | Ordered key chain; without any key `/api/ai/chat` returns 503 honestly |
+| `GEMINI_MODEL` | no | Default `gemini-3.5-flash-lite` |
+| `PAYMENT_PROVIDER` | for gateway | `stripe` or `sslcommerz`; falls back to whichever gateway has credentials |
+| `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY` | for Stripe | Test keys (`sk_test_…`/`pk_test_…`) for sandbox; Checkout sessions in BDT |
+| `STRIPE_WEBHOOK_SECRET`, `STRIPE_CURRENCY` | for Stripe | `whsec_…` from the webhook endpoint on `/api/payments/webhook/stripe`; currency default `BDT` |
 | `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `SSLCOMMERZ_BASE_URL` | for gateway | Sandbox default `https://sandbox.sslcommerz.com`; without creds initiate returns 503 and COD still works |
 | `CRON_SECRET` | prod cron | Protects `/api/cron/sweep-orders` |
 
@@ -114,9 +121,13 @@ Customer (`Authorization: Bearer <jwt>`): `GET/POST/PATCH/DELETE /api/cart…`,
 `add-to-cart`, `POST /api/reviews`, `GET/PATCH /api/profile`,
 `POST /api/payments/initiate`, `POST /api/ai/chat`.
 
-Payments (gateway): `POST /api/payments/success|fail|cancel|ipn` (form posts;
-server validates `val_id` and amount before marking paid, then redirects the
-browser to `{CLIENT_URL}/checkout/success|fail|cancel?orderId=&tranId=`).
+Payments (gateway): Stripe — `POST /api/payments/initiate` creates a
+Checkout Session and returns its URL (browser redirects there; `success_url`
+lands on `{CLIENT_URL}/checkout/success`, `cancel_url` on `/checkout/cancel`),
+and `POST /api/payments/webhook/stripe` (signature-verified raw body) is the
+authoritative paid marker. SSLCommerz — `POST /api/payments/success|fail|cancel|ipn`
+(form posts; server validates `val_id` and amount before marking paid, then
+redirects the browser to `{CLIENT_URL}/checkout/success|fail|cancel?orderId=&tranId=`).
 
 Manager: `GET /api/manager/overview`, `GET/PATCH /api/manager/store`,
 `GET/POST/PATCH/DELETE /api/manager/products`, `GET /api/manager/orders`,
