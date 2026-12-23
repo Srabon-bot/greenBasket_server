@@ -19,7 +19,7 @@ products from the catalogue.
 
 - JWT (Better Auth JWKS) auth with DB-authoritative roles: `customer`, `manager`, `admin`
 - Manager store scoping derived from the manager's DB row (foreign-store access → 404)
-- Catalogue with text search, category/store/price/stock/rating filters, sorting, facets and pagination (MongoDB aggregation)
+- Catalogue with text search, category/store/price/stock/rating filters, sorting, facets and pagination (MongoDB aggregation); seeded with a 138-product Bangladesh bazar catalogue (DAM price anchors, ~46 products per store, 10 categories incl. separate fish and meat counters)
 - Server-side cart with per-store groups, delivery fees (free-over thresholds), coupon allocation, price-drift warnings and stock clamping
 - Split-per-store orders, atomic stock reservation, legal-transition order pipeline (409 on illegal moves), append-only order events
 - Online payments: Stripe Checkout sessions + signature-verified webhook (amount-checked, idempotent; the browser redirect is never trusted), or SSLCommerz initiation + server-side callback/IPN validation — selected by `PAYMENT_PROVIDER`; COD orders settle on delivery
