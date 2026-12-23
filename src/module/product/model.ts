@@ -115,7 +115,7 @@ export async function listProducts(
       {
         $facet: {
           data: [
-            { $sort: SORT_STAGES[sort] },
+            { $sort: { ...SORT_STAGES[sort], _id: 1 } },
             { $skip: (page - 1) * limit },
             { $limit: limit },
             ...ENRICH_STAGES,
