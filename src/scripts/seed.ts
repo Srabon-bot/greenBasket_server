@@ -316,6 +316,13 @@ async function main() {
       },
       { upsert: true },
     );
+    const curated = CURATED_SALES[name];
+    if (curated) {
+      await db.collection('products').updateOne(
+        { slug },
+        { $set: { soldCount: curated[0], ratingAvg: curated[1], ratingCount: curated[2], ratingSum: Math.round(curated[1] * curated[2]) } },
+      );
+    }
   }
   console.log(`Seeded ${PRODUCTS.length} products (stock reset to seed values on re-run).`);
 
