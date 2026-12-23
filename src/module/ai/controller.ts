@@ -106,6 +106,9 @@ export async function chatController(request: Request, response: Response): Prom
     let citedIds: string[] = [];
     let answer = rawAnswer;
     const blockMatch = [...rawAnswer.matchAll(/```json\s*(\{[\s\S]*?\})\s*```/g)].pop();
+    // Models occasionally emit the tail unclosed; never show it to customers.
+    const unclosedTail = rawAnswer.search(/```json\s*\{[^`]*$/);
+    if (unclosedTail >= 0) answer = rawAnswer.slice(0, unclosedTail).trim();
     if (blockMatch) {
       answer = rawAnswer.slice(0, blockMatch.index).trim();
       try {
