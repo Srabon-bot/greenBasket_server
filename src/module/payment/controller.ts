@@ -12,6 +12,7 @@ import {
 import { makeTranId } from '../../lib/ids.js';
 import { poishaToTaka } from '../../lib/money.js';
 import { sslcommerz } from '../../services/payment/sslcommerz.js';
+import { stripe } from '../../services/payment/stripe.js';
 import { getOrderById, updateOrder } from '../order/model.js';
 import { getUserById } from '../user/model.js';
 import {
@@ -24,6 +25,18 @@ import {
   serializePayment,
   updatePaymentByTranId,
 } from './model.js';
+
+type OnlineProvider = 'sslcommerz' | 'stripe';
+
+/** PAYMENT_PROVIDER wins when it is usable; otherwise whichever gateway has keys. */
+function onlineProvider(): OnlineProvider {
+  const preferred = (process.env.PAYMENT_PROVIDER || '').trim().toLowerCase();
+  if (preferred === 'stripe' && stripe.isConfigured()) return 'stripe';
+  if (preferred === 'sslcommerz' && sslcommerz.isConfigured()) return 'sslcommerz';
+  if (sslcommerz.isConfigured()) return 'sslcommerz';
+  if (stripe.isConfigured()) return 'stripe';
+  return preferred === 'stripe' ? 'stripe' : 'sslcommerz';
+}
 
 function clientOrigin(): string {
   return (process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/+$/, '');
@@ -72,11 +85,13 @@ export async function initiatePaymentController(request: Request, response: Resp
       conflict(response, 'This order is already paid.');
       return;
     }
-    if (order.paymentMethod !== 'sslcommerz') {
+    if (order.paymentMethod === 'cod') {
       badRequest(response, 'paymentMethod', 'Cash on Delivery orders do not need online payment.');
       return;
     }
-    if (!sslcommerz.isConfigured()) {
+    const provider = onlineProvider();
+    const providerReady = provider === 'stripe' ? stripe.isConfigured() : sslcommerz.isConfigured();
+    if (!providerReady) {
       response.status(503).json({ error: 'Payment gateway is not configured on the server.' });
       return;
     }
@@ -101,31 +116,48 @@ export async function initiatePaymentController(request: Request, response: Resp
     await createPayment({
       orderId: order._id,
       tranId,
-      gateway: 'sslcommerz',
+      gateway: provider,
       amountPoisha,
-      currency: 'BDT',
+      currency: process.env.STRIPE_CURRENCY?.trim().toUpperCase() || 'BDT',
       status: 'pending',
       createdAt: new Date(),
       updatedAt: new Date(),
     });
 
     try {
-      const { gatewayUrl } = await sslcommerz.initPayment({
-        tranId,
-        amountPoisha,
-        customerName: String(delivery.name ?? customer?.name ?? 'Customer'),
-        customerEmail: String(customer?.email ?? ''),
-        phone: String(delivery.phone ?? ''),
-        address: String(delivery.address ?? ''),
-        productName: `GreenBasket order ${String(order.orderNumber)}`,
-        itemCount: Array.isArray(order.lines) ? (order.lines as unknown[]).length : 1,
-        successUrl: `${base}/api/payments/success`,
-        failUrl: `${base}/api/payments/fail`,
-        cancelUrl: `${base}/api/payments/cancel`,
-        ipnUrl: `${base}/api/payments/ipn`,
-      });
+      const productName = `GreenBasket order ${String(order.orderNumber)}`;
+      let gatewayUrl: string;
+      if (provider === 'stripe') {
+        const session = await stripe.createCheckoutSession({
+          tranId,
+          orderId: String(order._id),
+          amountPoisha,
+          productName,
+          customerEmail: String(customer?.email ?? ''),
+          successUrl: `${clientOrigin()}/checkout/success?orderId=${String(order._id)}&tranId=${tranId}&session_id={CHECKOUT_SESSION_ID}`,
+          cancelUrl: `${clientOrigin()}/checkout/cancel?orderId=${String(order._id)}&tranId=${tranId}`,
+        });
+        gatewayUrl = session.gatewayUrl;
+        await updatePaymentByTranId(tranId, { gatewayUrl, gatewayRef: session.sessionId });
+      } else {
+        const result = await sslcommerz.initPayment({
+          tranId,
+          amountPoisha,
+          customerName: String(delivery.name ?? customer?.name ?? 'Customer'),
+          customerEmail: String(customer?.email ?? ''),
+          phone: String(delivery.phone ?? ''),
+          address: String(delivery.address ?? ''),
+          productName,
+          itemCount: Array.isArray(order.lines) ? (order.lines as unknown[]).length : 1,
+          successUrl: `${base}/api/payments/success`,
+          failUrl: `${base}/api/payments/fail`,
+          cancelUrl: `${base}/api/payments/cancel`,
+          ipnUrl: `${base}/api/payments/ipn`,
+        });
+        gatewayUrl = result.gatewayUrl;
+        await updatePaymentByTranId(tranId, { gatewayUrl });
+      }
       await updateOrder(String(order._id), { paymentStatus: 'pending', tranId });
-      await updatePaymentByTranId(tranId, { gatewayUrl });
       response.json({
         gatewayUrl,
         tranId,
@@ -137,7 +169,7 @@ export async function initiatePaymentController(request: Request, response: Resp
         status: 'failed',
         failureReason: error instanceof Error ? error.message : 'gateway_init_failed',
       }).catch(() => undefined);
-      console.error('SSLCommerz init failed:', error instanceof Error ? error.message : error);
+      console.error(`${provider} init failed:`, error instanceof Error ? error.message : error);
       response.status(502).json({
         error: 'Payment gateway is unavailable right now. Please retry, or choose Cash on Delivery.',
       });
@@ -272,6 +304,73 @@ export function paymentCallback(kind: CallbackKind) {
       handleError(response, error, 'Payment callback failed');
     }
   };
+}
+
+/**
+ * Stripe webhook: the browser redirect is never trusted. The signature is
+ * verified over the raw body, the amount is checked against the payment
+ * row, and marking paid is idempotent so duplicate deliveries are safe.
+ */
+export async function stripeWebhookController(request: Request, response: Response): Promise<void> {
+  try {
+    const raw = Buffer.isBuffer(request.body)
+      ? request.body
+      : typeof request.body === 'string'
+        ? request.body
+        : Buffer.from(JSON.stringify(request.body ?? {}));
+    const event = stripe.verifyWebhook(raw, request.get('stripe-signature'));
+    if (!event) {
+      response.status(400).json({ error: 'Invalid Stripe signature.' });
+      return;
+    }
+
+    const type = String(event.type ?? '');
+    const data = event.data as { object?: Record<string, unknown> } | undefined;
+    const session = data?.object ?? {};
+    const tranId = String(
+      (session.metadata as Record<string, unknown> | undefined)?.tranId ?? session.client_reference_id ?? '',
+    );
+
+    if (type === 'checkout.session.completed' || type === 'checkout.session.async_payment_succeeded') {
+      if (tranId && session.payment_status === 'paid') {
+        const payment = await getPaymentByTranId(tranId);
+        if (payment && payment.status !== 'paid') {
+          const expected = (payment.amountPoisha as number) ?? 0;
+          const received = typeof session.amount_total === 'number' ? session.amount_total : -1;
+          if (received === expected) {
+            const order = await getOrderById(String(payment.orderId));
+            const now = new Date();
+            await markPaidIfNotPaid(tranId, {
+              status: 'paid',
+              paidAt: now,
+              method: 'Stripe Checkout',
+              cardType: null,
+              bankTranId: typeof session.payment_intent === 'string' ? session.payment_intent : null,
+              rawPayload: session,
+            });
+            if (order && order.paymentStatus !== 'paid' && order.status !== 'cancelled') {
+              await updateOrder(String(order._id), { paymentStatus: 'paid', paidAt: now, tranId });
+            }
+          } else {
+            await updatePaymentByTranId(tranId, { status: 'failed', failureReason: 'amount_mismatch', rawPayload: session });
+          }
+        }
+      }
+    } else if (type === 'checkout.session.expired' && tranId) {
+      const payment = await getPaymentByTranId(tranId);
+      if (payment && payment.status !== 'paid') {
+        await updatePaymentByTranId(tranId, { status: 'failed', failureReason: 'expired', rawPayload: session });
+        const order = await getOrderById(String(payment.orderId));
+        if (order && order.paymentStatus !== 'paid' && order.status !== 'cancelled') {
+          await updateOrder(String(order._id), { paymentStatus: 'failed' });
+        }
+      }
+    }
+
+    response.json({ received: true });
+  } catch (error) {
+    handleError(response, error, 'Stripe webhook failed');
+  }
 }
 
 export async function getPaymentController(request: Request, response: Response): Promise<void> {

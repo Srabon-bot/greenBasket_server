@@ -157,7 +157,7 @@ export async function listEvents(orderId: string): Promise<Document[]> {
 export async function findAbandonedGatewayOrders(cutoff: Date): Promise<Document[]> {
   return orderCollection()
     .find({
-      paymentMethod: 'sslcommerz',
+      paymentMethod: { $in: ['sslcommerz', 'stripe'] },
       // 'failed' included: an order whose last gateway attempt failed is still
       // abandoned-unpaid if nobody retries payment within the window.
       paymentStatus: { $in: ['unpaid', 'pending', 'failed'] },

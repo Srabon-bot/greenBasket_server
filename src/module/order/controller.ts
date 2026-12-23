@@ -62,7 +62,7 @@ const placeOrderSchema = z.object({
     address: z.string().trim().min(10).max(300),
   }),
   couponCode: z.string().trim().min(1).max(32).optional(),
-  paymentMethod: z.enum(['cod', 'sslcommerz']).default('cod'),
+  paymentMethod: z.enum(['cod', 'sslcommerz', 'stripe']).default('cod'),
   notes: z.string().trim().max(300).optional(),
 });
 

@@ -35,5 +35,5 @@ export function canTransition(from: string, to: string): boolean {
 /** "Pending Orders" on dashboards = awaiting confirmation or preparation. */
 export const PENDING_ORDER_STATUSES: OrderStatus[] = ['pending', 'confirmed'];
 
-export const PAYMENT_METHODS = ['cod', 'sslcommerz'] as const;
+export const PAYMENT_METHODS = ['cod', 'sslcommerz', 'stripe'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];

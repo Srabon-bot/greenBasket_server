@@ -93,6 +93,8 @@ app.get('/api/health', async (_request: Request, response: Response) => {
 });
 
 // Parsers: JSON for our API, urlencoded for payment-gateway form callbacks.
+// The Stripe webhook needs the raw body for signature verification.
+app.use('/api/payments/webhook/stripe', express.raw({ type: 'application/json', limit: '1mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
