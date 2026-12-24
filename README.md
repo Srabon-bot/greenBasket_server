@@ -21,13 +21,6 @@ REST API for the GreenBasket marketplace — catalogue search with MongoDB aggre
 - **Live API:** <https://greenbasket-server-rho.vercel.app> (health: `/api/health`)
 - **Live site:** <https://greenbasket-client-nine.vercel.app>
 
-## Extra Features
-
-- **Buy Again + Saved Lists** — `/api/customer/buy-again` aggregates order history (times bought, usual quantity); `/api/lists` stores named reusable baskets; `/api/orders/:id/reorder` re-validates stock and price drift. *Why: grocery is a retention business.*
-- **Delivery Slots with capacity** — per-store slot capacity with race-safe conditional reservation on order placement and release on cancel/cron. *Why: time-window delivery is the local checkout expectation.*
-- **Shoppable Recipes support** — the client maps six recipes to real catalogue slugs; existing catalogue validation and cart endpoints power the bulk add. *Why: meal inspiration turns into a basket.*
-- **English ⇄ Bangla UI** — client-side only; the API serves the same catalogue data in English and the client translates names and UI.
-
 ## Key Features
 
 - **Auth & RBAC** — Better Auth JWKS verification with DB-authoritative roles (`customer`, `manager`, `admin`); manager store scoping derived from the user row.
@@ -36,6 +29,14 @@ REST API for the GreenBasket marketplace — catalogue search with MongoDB aggre
 - **Payments** — Stripe Checkout with signature-verified idempotent webhook; SSLCommerz adapter also available via `PAYMENT_PROVIDER`; COD settles on delivery.
 - **Dashboards & AI** — aggregation-only analytics for all three roles, and a Gemini assistant grounded in live catalogue retrieval.
 - **Bonuses** — wishlist, coupons, purchased-only reviews and ratings.
+
+## Extra Features
+
+- **Buy Again + Saved Lists** — `/api/customer/buy-again` aggregates order history (times bought, usual quantity); `/api/lists` stores named reusable baskets; `/api/orders/:id/reorder` re-validates stock and price drift. *Why: grocery is a retention business.*
+- **Delivery Slots with capacity** — per-store slot capacity with race-safe conditional reservation on order placement and release on cancel/cron. *Why: time-window delivery is the local checkout expectation.*
+- **Shoppable Recipes support** — the client maps six recipes to real catalogue slugs; existing catalogue validation and cart endpoints power the bulk add. *Why: meal inspiration turns into a basket.*
+- **English ⇄ Bangla UI** — client-side only; the API serves the same catalogue data in English and the client translates names and UI.
+
 
 ## Tech Stack
 
