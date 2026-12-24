@@ -20,6 +20,13 @@ import {
   type OrderStatus,
 } from '../../services/order-status.js';
 import { incrementSoldCount, releaseStock, reserveStock } from '../../services/stock.js';
+import {
+  earliestCommonSlot,
+  findSlotOption,
+  releaseSlot,
+  reserveSlot,
+  type SlotOption,
+} from '../../services/delivery-slots.js';
 import { getCouponByCode } from '../coupon/model.js';
 import { insertRedemption } from '../coupon/model.js';
 import { createCodPaymentIfAbsent } from '../payment/model.js';
@@ -65,6 +72,7 @@ const placeOrderSchema = z.object({
   couponCode: z.string().trim().min(1).max(32).optional(),
   paymentMethod: z.enum(['cod', 'sslcommerz', 'stripe']).default('cod'),
   notes: z.string().trim().max(300).optional(),
+  deliverySlotStart: z.string().datetime().optional(),
 });
 
 async function freshOrderNumber(): Promise<string> {
@@ -79,6 +87,7 @@ export async function placeOrderController(request: Request, response: Response)
   const userId = request.user!.id;
   const idempotencyKey = request.get('idempotency-key')?.trim() || undefined;
   let reservedLines: { productId: string; qty: number }[] = [];
+  let reservedSlots: { storeId: string; start: Date }[] = [];
 
   try {
     if (idempotencyKey) {
@@ -98,7 +107,7 @@ export async function placeOrderController(request: Request, response: Response)
       badRequest(response, parsed.error.issues[0]?.path.join('.') || 'body', parsed.error.issues[0]?.message ?? 'Invalid order data.');
       return;
     }
-    const { delivery, couponCode, paymentMethod, notes } = parsed.data;
+    const { delivery, couponCode, paymentMethod, notes, deliverySlotStart } = parsed.data;
 
     const view = await buildCartView(userId, couponCode);
     if (view.groups.length === 0) {
@@ -112,6 +121,24 @@ export async function placeOrderController(request: Request, response: Response)
       }
     }
 
+    // Delivery slot: the customer's choice when valid, else the earliest
+    // window every store in the basket can still take.
+    const storeIds = view.groups.map((g) => g.storeId);
+    let slot: SlotOption | null = null;
+    if (deliverySlotStart) {
+      slot = findSlotOption(deliverySlotStart);
+      if (!slot) {
+        badRequest(response, 'deliverySlotStart', 'Please choose a current delivery slot.');
+        return;
+      }
+    } else {
+      slot = await earliestCommonSlot(storeIds);
+      if (!slot) {
+        conflict(response, 'No delivery slot is available right now. Please try again later.');
+        return;
+      }
+    }
+
     reservedLines = view.groups.flatMap((g) =>
       g.lines.map((l) => ({ productId: l.productId, qty: l.qty })),
     );
@@ -119,6 +146,21 @@ export async function placeOrderController(request: Request, response: Response)
     if (!reservation.ok) {
       conflict(response, 'Insufficient stock for one or more products. Your cart was left unchanged.', 'stock');
       return;
+    }
+
+    // Reserve one unit of slot capacity per store order; roll everything
+    // back if any store's chosen window filled in the meantime.
+    for (const group of view.groups) {
+      const taken = await reserveSlot(group.storeId, slot.start);
+      if (!taken) {
+        for (const held of reservedSlots) await releaseSlot(held.storeId, held.start);
+        reservedSlots = [];
+        await releaseStock(reservedLines).catch(() => undefined);
+        reservedLines = [];
+        conflict(response, 'Your chosen delivery slot just filled up. Please pick another time.', 'deliverySlotStart');
+        return;
+      }
+      reservedSlots.push({ storeId: group.storeId, start: slot.start });
     }
 
     const couponDoc = couponCode ? await getCouponByCode(couponCode) : null;
@@ -155,6 +197,9 @@ export async function placeOrderController(request: Request, response: Response)
         paymentMethod: paymentMethod === 'cod' ? 'cod' : onlineProvider(),
         paymentStatus: 'unpaid',
         status: 'pending',
+        deliverySlotStart: slot.start,
+        deliverySlotEnd: slot.end,
+        slotReleased: false,
         tranId: null,
         paidAt: null,
         ...(idempotencyKey ? { idempotencyKey: `${idempotencyKey}:${group.storeId}` } : {}),
@@ -199,6 +244,9 @@ export async function placeOrderController(request: Request, response: Response)
   } catch (error) {
     if (reservedLines.length > 0) {
       await releaseStock(reservedLines).catch(() => undefined);
+    }
+    for (const held of reservedSlots) {
+      await releaseSlot(held.storeId, held.start).catch(() => undefined);
     }
     sendCartError(response, error, 'Failed to place order');
   }
@@ -311,6 +359,10 @@ async function applyTransition(
   if (to === 'cancelled') {
     const lines = (order.lines as Document[] | undefined) ?? [];
     await releaseStock(lines.map((l) => ({ productId: String(l.productId), qty: Number(l.qty) })));
+    if (order.deliverySlotStart && !order.slotReleased && order.storeId) {
+      await releaseSlot(String(order.storeId), new Date(order.deliverySlotStart as Date));
+      fields.slotReleased = true;
+    }
   }
 
   await updateOrder(String(order._id), fields);

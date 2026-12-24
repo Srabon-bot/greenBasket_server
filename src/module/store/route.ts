@@ -5,6 +5,7 @@ import { verifyToken } from '../../middleware/verifyToken.js';
 import {
   createAdminStoreController,
   deleteAdminStoreController,
+  deliverySlotsController,
   getManagerStoreController,
   listAdminStoresController,
   listStoresController,
@@ -16,6 +17,7 @@ import {
 const router = express.Router();
 
 router.get('/stores', listStoresController);
+router.get('/delivery-slots', deliverySlotsController);
 router.get('/stores/:slugOrId', storeDetailController);
 
 router.get('/manager/store', verifyToken, requireManager, getManagerStoreController);

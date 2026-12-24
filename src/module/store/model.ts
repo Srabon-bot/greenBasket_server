@@ -135,6 +135,7 @@ export function serializeStore(doc: Document): Document {
       doc.freeDeliveryOverPoisha != null ? poishaToTaka(doc.freeDeliveryOverPoisha as number) : null,
     deliveryFeePoisha: undefined,
     freeDeliveryOverPoisha: undefined,
+    slotCapacity: typeof doc.slotCapacity === 'number' ? doc.slotCapacity : 20,
     productCount: doc.productCount ?? undefined,
   };
 }

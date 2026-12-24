@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { getDb } from '../../config/db.js';
 import { badRequest, handleError, notFound, pagination, queryText, uidParam } from '../../lib/http.js';
 import { slugify, toObjectId } from '../../lib/ids.js';
+import { slotAvailability } from '../../services/delivery-slots.js';
 import { takaToPoisha } from '../../lib/money.js';
 import {
   createStore,
@@ -46,6 +47,37 @@ export async function storeDetailController(request: Request, response: Response
   }
 }
 
+/** Public slot availability for checkout: ?storeIds=id1,id2 (comma list). */
+export async function deliverySlotsController(request: Request, response: Response): Promise<void> {
+  try {
+    const raw = queryText(request.query.storeIds) ?? '';
+    const storeIds = [...new Set(raw.split(',').map((s) => s.trim()).filter((s) => /^[0-9a-fA-F]{24}$/.test(s)))];
+    if (storeIds.length === 0) {
+      badRequest(response, 'storeIds', 'Provide at least one valid store id.');
+      return;
+    }
+    const availability = await slotAvailability(storeIds.slice(0, 10));
+    response.json({
+      stores: availability.map((entry) => ({
+        storeId: entry.storeId,
+        capacity: entry.capacity,
+        slots: entry.slots.map((slot) => ({
+          start: slot.start.toISOString(),
+          end: slot.end.toISOString(),
+          date: slot.date,
+          startHour: slot.startHour,
+          endHour: slot.endHour,
+          dayOffset: slot.dayOffset,
+          remaining: slot.remaining,
+          full: slot.full,
+        })),
+      })),
+    });
+  } catch (error) {
+    handleError(response, error, 'Failed to fetch delivery slots');
+  }
+}
+
 export async function getManagerStoreController(request: Request, response: Response): Promise<void> {
   try {
     const storeId = request.user?.storeId ?? null;
@@ -71,6 +103,7 @@ const patchStoreSchema = z
     banner: z.string().trim().max(2048).url().nullable().optional(),
     deliveryFee: z.number().min(0).max(100_000).optional(),
     freeDeliveryOver: z.number().min(0).max(10_000_000).nullable().optional(),
+    slotCapacity: z.number().int().min(1).max(500).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'At least one field is required to update' });
 
@@ -95,6 +128,7 @@ export async function updateManagerStoreController(request: Request, response: R
     if (data.freeDeliveryOver !== undefined) {
       fields.freeDeliveryOverPoisha = data.freeDeliveryOver != null ? takaToPoisha(data.freeDeliveryOver) : null;
     }
+    if (data.slotCapacity !== undefined) fields.slotCapacity = data.slotCapacity;
     const modified = await updateStore(storeId, fields);
     if (modified === 0) {
       notFound(response, 'Store not found.');
@@ -118,6 +152,7 @@ const createStoreSchema = z.object({
   banner: z.string().trim().max(2048).url().nullable().optional(),
   deliveryFee: z.number().min(0).max(100_000).default(60),
   freeDeliveryOver: z.number().min(0).max(10_000_000).nullable().optional(),
+  slotCapacity: z.number().int().min(1).max(500).optional(),
   managerId: z.string().regex(/^[0-9a-fA-F]{24}$/).nullable().optional(),
   status: z.enum(['active', 'inactive']).optional(),
   rating: z.number().min(0).max(5).optional(),
@@ -177,6 +212,7 @@ export async function createAdminStoreController(request: Request, response: Res
       banner: data.banner ?? null,
       deliveryFeePoisha: takaToPoisha(data.deliveryFee),
       freeDeliveryOverPoisha: data.freeDeliveryOver != null ? takaToPoisha(data.freeDeliveryOver) : null,
+      slotCapacity: data.slotCapacity ?? 20,
       managerId: data.managerId ? new ObjectId(data.managerId) : null,
       status: data.status ?? 'active',
       rating: data.rating ?? 0,
@@ -219,6 +255,7 @@ export async function updateAdminStoreController(request: Request, response: Res
     if (data.freeDeliveryOver !== undefined) {
       fields.freeDeliveryOverPoisha = data.freeDeliveryOver != null ? takaToPoisha(data.freeDeliveryOver) : null;
     }
+    if (data.slotCapacity !== undefined) fields.slotCapacity = data.slotCapacity;
     if (data.managerId !== undefined) fields.managerId = data.managerId ? toObjectId(data.managerId) : null;
     const modified = await updateStore(id, fields);
     if (modified === 0) {

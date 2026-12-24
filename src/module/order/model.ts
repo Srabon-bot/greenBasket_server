@@ -197,6 +197,8 @@ export function serializeOrder(doc: Document): Document {
     paymentMethod: doc.paymentMethod ?? 'cod',
     paymentStatus: doc.paymentStatus ?? 'unpaid',
     status: doc.status ?? 'pending',
+    deliverySlotStart: doc.deliverySlotStart ?? null,
+    deliverySlotEnd: doc.deliverySlotEnd ?? null,
     tranId: doc.tranId ?? null,
     paidAt: doc.paidAt ?? null,
     createdAt: doc.createdAt,
