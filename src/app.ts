@@ -15,6 +15,7 @@ import orderRouter from './module/order/route.js';
 import paymentRouter from './module/payment/route.js';
 import analyticsRouter from './module/analytics/route.js';
 import aiRouter from './module/ai/route.js';
+import listRouter from './module/list/route.js';
 import wishlistRouter from './module/wishlist/route.js';
 import reviewRouter from './module/review/route.js';
 
@@ -114,6 +115,7 @@ app.use('/api', analyticsRouter);
 app.use('/api', aiRouter);
 app.use('/api', wishlistRouter);
 app.use('/api', reviewRouter);
+app.use('/api', listRouter);
 
 app.use('/api', (_request: Request, response: Response) => {
   response.status(404).json({ error: 'API route not found.' });

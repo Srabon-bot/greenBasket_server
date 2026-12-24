@@ -261,6 +261,69 @@ export async function addCartItem(
   return { view: await buildCartView(userId), clamped };
 }
 
+export type BulkAddResult = {
+  view: CartView;
+  added: number;
+  clampedCount: number;
+  skipped: { productId: string; reason: string }[];
+};
+
+/**
+ * Tolerant bulk add used by buy-again / saved lists / order reorder:
+ * unavailable or out-of-stock lines are skipped with a reason instead of
+ * failing the whole request; quantities clamp to current stock.
+ */
+export async function addCartItems(
+  userId: string,
+  lines: { productId: string; qty: number }[],
+): Promise<BulkAddResult> {
+  const wanted = new Map<string, number>();
+  for (const line of lines) {
+    if (!line.productId || !Number.isFinite(line.qty) || line.qty < 1) continue;
+    wanted.set(line.productId, (wanted.get(line.productId) ?? 0) + Math.trunc(line.qty));
+  }
+
+  const cart = await getCart(userId);
+  const items = storedLines(cart).map((i) => ({ ...i }));
+  const skipped: BulkAddResult['skipped'] = [];
+  let added = 0;
+  let clampedCount = 0;
+
+  for (const [productId, qty] of wanted) {
+    const product = toObjectId(productId) ? await getRawProductById(productId) : null;
+    if (!product || product.status !== 'active') {
+      skipped.push({ productId, reason: 'No longer available' });
+      continue;
+    }
+    const stock = (product.stock as number) ?? 0;
+    if (stock <= 0) {
+      skipped.push({ productId, reason: 'Out of stock' });
+      continue;
+    }
+    const existing = items.find((i) => i.productId === productId);
+    const totalWanted = (existing?.qty ?? 0) + qty;
+    const clampedQty = Math.min(totalWanted, stock);
+    if (clampedQty < totalWanted) clampedCount += 1;
+    const finalPoisha = (product.finalPricePoisha as number) ?? (product.pricePoisha as number) ?? 0;
+    if (existing) {
+      existing.qty = clampedQty;
+      existing.priceSnapshotPoisha = finalPoisha;
+    } else {
+      items.push({
+        productId,
+        storeId: String(product.storeId ?? ''),
+        qty: clampedQty,
+        priceSnapshotPoisha: finalPoisha,
+        addedAt: new Date(),
+      });
+    }
+    added += 1;
+  }
+
+  await upsertCart(userId, items);
+  return { view: await buildCartView(userId), added, clampedCount, skipped };
+}
+
 export async function setCartItemQty(
   userId: string,
   productId: string,
