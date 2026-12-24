@@ -199,6 +199,7 @@ export function serializeOrder(doc: Document): Document {
     status: doc.status ?? 'pending',
     deliverySlotStart: doc.deliverySlotStart ?? null,
     deliverySlotEnd: doc.deliverySlotEnd ?? null,
+    slotReleased: Boolean(doc.slotReleased),
     tranId: doc.tranId ?? null,
     paidAt: doc.paidAt ?? null,
     createdAt: doc.createdAt,
