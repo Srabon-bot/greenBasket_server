@@ -143,3 +143,19 @@ Money is integer poisha in storage; taka numbers only at the API boundary.
 Orders are created per store (a multi-store cart splits into one order per
 store, each with its own delivery fee and manager). Product images are stored
 as URLs (upload happens client-side; paste/selection stores the URL).
+
+
+## Bangla Language Support (client-side)
+
+- **Language toggle**: English ⇄ Bangla pill button beside the theme toggle;
+  translates the customer-facing UI through a client-side dictionary
+  (`src/lib/i18n.ts`), sets `html lang` / `data-lang`, and persists the
+  choice across visits.
+- **Typography**: `[data-lang="bn"]` rules give the taller Bengali script a
+  readable line box and preserve the heading hierarchy; the Bengali subsets
+  of `Baloo_Da_2` and `Hind_Siliguri` are already loaded in the root layout.
+- **Nav controls**: theme, language and cart controls share one 38px pill
+  shape.
+
+These features are implemented in the client repo (`greenbasket_client`)
+and do not require server-side changes.
