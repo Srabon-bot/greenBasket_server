@@ -9,6 +9,8 @@ import { computeFinalPoisha, takaToPoisha } from '../lib/money.js';
 
 const IMG = (id: string) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=900&q=80`;
 
+import { LOCAL_IMAGES } from './local-images.js';
+
 const CATEGORIES: { name: string; order: number }[] = [
   { name: 'Fresh Vegetables', order: 1 },
   { name: 'Fruits', order: 2 },
@@ -369,7 +371,7 @@ async function main() {
       finalPricePoisha: computeFinalPoisha(pricePoisha, discountPoisha),
       stock,
       lowStockAt: 5,
-      image: IMG(imageId),
+      image: LOCAL_IMAGES[name] ?? IMG(imageId),
       tags,
       storeId: storeIds[storeIndex],
       managerId: null,
