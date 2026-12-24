@@ -26,7 +26,32 @@ products from the catalogue.
 - Aggregation-powered dashboards for all three roles (no JS-side reductions)
 - Gemini grocery assistant grounded by live catalogue retrieval (cited products are intersected with real candidates)
 - Bonus modules: wishlist, coupons, purchased-only reviews with rating aggregates
+- Delivery slots with per-store capacity (`GET /api/delivery-slots`; atomic
+  reservation on checkout, release on cancel and in the cron sweep)
+- Buy Again aggregation (`GET /api/customer/buy-again`), saved lists CRUD
+  (`/api/lists`, add back to cart) and order reorder (`POST /api/orders/:id/reorder`)
+- Seeded 138-product catalogue uses the verified local image set paths served
+  by the client
 - Vercel-ready serverless deployment (rewrites + cron sweep for abandoned gateway payments)
+
+## Extra features beyond the brief (and why)
+
+- **Buy Again + Saved Lists (retention)** — `/api/customer/buy-again` aggregates
+  order history (`timesBought`, usual quantity), `/api/lists` stores named
+  reusable baskets, and `/api/orders/:id/reorder` validates stock and price
+  drift before re-adding items. Server work is MongoDB aggregation and reuse of
+  the cart validation rules.
+- **Delivery Slots with capacity (local expectation)** — a slot config per store
+  (`slotCapacity`) is checked with race-safe conditional reservation at order
+  placement and released on cancellation/expiry, so the checkout picker never
+  oversells a window.
+- **Shoppable Recipes (meal inspiration → cart)** — the client maps six recipes
+  to real catalogue slugs; the server's existing catalogue validation and cart
+  endpoints support the tolerant bulk "add all ingredients" flow with no
+  separate recipe storage.
+
+The English ⇄ Bangla interface is client-side only (`greenbasket_client`), so
+there are no server changes for it beyond serving the same catalogue data.
 
 ## npm packages used
 
@@ -117,9 +142,13 @@ minPrice, maxPrice, inStock, minRating, sort, page, limit + facets),
 
 Customer (`Authorization: Bearer <jwt>`): `GET/POST/PATCH/DELETE /api/cart…`,
 `POST /api/cart/validate`, `POST /api/coupons/validate`, `POST/GET /api/orders`,
-`GET /api/orders/:id`, `POST /api/orders/:id/cancel`, wishlist CRUD +
+`GET /api/orders/:id`, `POST /api/orders/:id/cancel`, `POST /api/orders/:id/reorder`,
+`GET /api/customer/buy-again`, `GET/POST /api/lists…`, wishlist CRUD +
 `add-to-cart`, `POST /api/reviews`, `GET/PATCH /api/profile`,
 `POST /api/payments/initiate`, `POST /api/ai/chat`.
+
+Public delivery slots: `GET /api/delivery-slots?storeIds=…` (available windows
+and remaining capacity per store).
 
 Payments (gateway): Stripe — `POST /api/payments/initiate` creates a
 Checkout Session and returns its URL (browser redirects there; `success_url`
